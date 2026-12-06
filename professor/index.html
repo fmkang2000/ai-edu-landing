@@ -473,7 +473,7 @@
           </label>
 
           <label class="field">
-            <span>문의 내용 <em>*</em></span>
+            <span>희망 일정 · 문의 내용 <em>*</em></span>
             <textarea name="message" rows="5" required placeholder="일정, 대상, 인원, 예산 등 알고 계신 내용을 적어 주세요."></textarea>
           </label>
 
@@ -556,10 +556,18 @@
 
 <script>
 (function () {
-  // ── 문의 폼 ────────────────────────────────────────────────
-  // 추후 Formspree 주소만 넣으면 바로 전송됩니다.
-  // 예: FORMSPREE_ENDPOINT = "https://formspree.io/f/abcdwxyz";
-  var FORMSPREE_ENDPOINT = "";
+  // ── 문의 폼 → 구글 폼 직접 제출 ─────────────────────────────
+  // 공개 폼: https://docs.google.com/forms/d/e/1FAIpQLSeFRpv10dpF-oxuyE-_nwQKAevfkTJY91-iZzKofDtccoF9Tg/viewform
+  // entry ID 는 구글 폼 항목 ID 이며, 항목을 새로 만들면 바뀝니다.
+  var GFORM_ACTION = "https://docs.google.com/forms/d/e/1FAIpQLSeFRpv10dpF-oxuyE-_nwQKAevfkTJY91-iZzKofDtccoF9Tg/formResponse";
+  var GFORM_ENTRY = {
+    name: "entry.1843195790",      // 성함 / 직함
+    org: "entry.1935459549",       // 기관 · 소속
+    phone: "entry.1467744002",     // 연락처
+    email: "entry.372056973",      // 이메일
+    topic: "entry.1524820694",     // 문의 유형 (라디오 — 아래 select 옵션과 글자까지 일치해야 함)
+    message: "entry.1939302759"    // 희망 일정과 문의 내용
+  };
   var MAIL = "fmkang2000@hanmail.net";
 
   var form = document.getElementById("contactForm");
@@ -569,18 +577,6 @@
   function setStatus(msg, kind) {
     statusEl.textContent = msg;
     statusEl.className = "form-status" + (kind ? " is-" + kind : "");
-  }
-
-  function composeText(data) {
-    return [
-      "이름: " + data.name,
-      "연락처: " + data.phone,
-      "이메일: " + (data.email || "-"),
-      "소속/기관: " + (data.org || "-"),
-      "문의 유형: " + data.topic,
-      "",
-      data.message
-    ].join("\n");
   }
 
   form.addEventListener("submit", function (e) {
@@ -597,26 +593,25 @@
       message: (fd.get("message") || "").toString().trim()
     };
 
-    // 아직 접수 서버가 연결되지 않은 상태: 메일 앱으로 내용을 넘겨 실제로 전달한다.
-    if (!FORMSPREE_ENDPOINT) {
-      var subject = "[홈페이지 문의] " + data.topic + " — " + data.name;
-      var url = "mailto:" + MAIL + "?subject=" + encodeURIComponent(subject) +
-                "&body=" + encodeURIComponent(composeText(data));
-      window.location.href = url;
-      setStatus("메일 앱이 열리면 그대로 전송해 주세요. 앱이 열리지 않으면 " + MAIL + " 로 보내 주십시오.", "ok");
-      return;
-    }
+    // 구글 폼으로 직접 제출 (no-cors: 응답 본문은 읽지 않고 접수만 한다)
+    var params = new URLSearchParams();
+    params.append(GFORM_ENTRY.name, data.name);
+    params.append(GFORM_ENTRY.org, data.org);
+    params.append(GFORM_ENTRY.phone, data.phone);
+    if (data.email) params.append(GFORM_ENTRY.email, data.email);
+    params.append(GFORM_ENTRY.topic, data.topic);
+    params.append(GFORM_ENTRY.message, data.message);
 
     submitBtn.disabled = true;
     setStatus("보내는 중입니다…", "sending");
 
-    fetch(FORMSPREE_ENDPOINT, {
+    fetch(GFORM_ACTION, {
       method: "POST",
-      headers: { "Accept": "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify(data)
+      mode: "no-cors",
+      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+      body: params.toString()
     })
-      .then(function (res) {
-        if (!res.ok) throw new Error("전송 실패");
+      .then(function () {
         form.reset();
         setStatus("문의가 접수되었습니다. 확인 후 1~2일 안에 연락드립니다.", "ok");
       })
